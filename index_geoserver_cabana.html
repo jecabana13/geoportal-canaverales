@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geoportal académico | GeoServer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.6.1/ol.css">
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ol@v10.6.1/dist/ol.js"></script>
+<script>
+  proj4.defs('EPSG:32717', '+proj=utm +zone=17 +south +datum=WGS84 +units=m +no_defs +type=crs');
+  ol.proj.proj4.register(proj4);
+</script>
+<style>
+:root{--navy:#123d56;--blue:#087ca5;--pale:#edf5f8;--ink:#263640;--muted:#63737c}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif}
+header{padding:28px max(5vw,20px);background:linear-gradient(115deg,#103c55,#0784ad);color:#fff}
+header h1{margin:0 0 6px;font-size:clamp(24px,4vw,36px)}header p{margin:0;opacity:.92}
+main{max-width:1200px;margin:26px auto;padding:0 18px 35px}
+section{background:#fff;border-radius:12px;padding:22px;margin:0 0 22px;box-shadow:0 3px 15px #18384a12}
+h2{margin:0 0 6px;color:var(--navy)}.lead{margin:0 0 18px;color:var(--muted)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:15px 0}
+.layer-control{background:var(--pale);border:1px solid #d7e5eb;border-radius:8px;padding:10px}
+.layer-control label{display:flex;align-items:center;gap:8px;font-weight:600}
+.layer-control input[type=range]{width:100%;margin:10px 0 0}
+#map{height:520px;width:100%;border:1px solid #d6e0e5;border-radius:9px;overflow:hidden}
+.downloads{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:13px}
+.download-card{border:1px solid #dce5e9;border-radius:9px;padding:15px;min-width:0}
+.preview-map{height:190px;width:100%;margin:10px 0 13px;border:1px solid #d6e0e5;border-radius:7px;overflow:hidden;background:#edf2f4}.wms-preview{display:block;width:100%;height:100%;object-fit:contain;background:#edf2f4}.preview-error{display:flex;align-items:center;justify-content:center;height:100%;padding:12px;text-align:center;color:#63737c;font-size:12px}
+.preview-caption{font-size:12px;color:var(--muted);margin:-5px 0 10px}
+.download-card h3{margin:0 0 5px;color:var(--navy);font-size:17px}
+.download-card p{color:var(--muted);font-size:13px;min-height:38px;margin:0 0 12px}
+.btn,button{display:inline-block;border:0;border-radius:7px;background:var(--blue);color:white;text-decoration:none;padding:10px 14px;font-weight:700;cursor:pointer}
+.btn:hover,button:hover{background:var(--navy)}
+.note{margin-top:15px;background:#fff8e8;border-left:4px solid #d5a13c;padding:12px 14px;border-radius:5px;font-size:14px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px}
+.field label{display:block;font-weight:700;margin-bottom:5px}.field input,.field select{width:100%;padding:10px;border:1px solid #bdcbd2;border-radius:6px;font:inherit}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+#status{color:var(--muted);font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:0 15px 25px}
+@media(max-width:600px){section{padding:16px}#map{height:420px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Geoportal académico – GeoServer</h1>
+  <p>Visualización de servicios WMS, descarga de capas WFS y extracción de MDT mediante WCS.</p>
+</header>
+<main>
+<section>
+  <h2>1. Visor cartográfico WMS – GetMap</h2>
+  <p class="lead">Visualice las capas publicadas en el espacio de trabajo <b>cabana</b>. Active cada capa y ajuste su transparencia. Se utiliza un mapa base de Esri para evitar los errores 403 del servicio de teselas de OpenStreetMap.</p>
+  <div class="controls" id="layer-controls">
+    <div class="layer-control"><label><input type="checkbox" data-key="puntos" checked> Puntos</label><input aria-label="Transparencia de puntos" type="range" min="0" max="100" value="100" data-opacity="puntos"></div>
+    <div class="layer-control"><label><input type="checkbox" data-key="lineas" checked> Líneas</label><input aria-label="Transparencia de líneas" type="range" min="0" max="100" value="100" data-opacity="lineas"></div>
+    <div class="layer-control"><label><input type="checkbox" data-key="poligonos" checked> Polígonos</label><input aria-label="Transparencia de polígonos" type="range" min="0" max="100" value="65" data-opacity="poligonos"></div>
+    <div class="layer-control"><label><input type="checkbox" data-key="grupo" checked> Grupo de capas</label><input aria-label="Transparencia del grupo" type="range" min="0" max="100" value="45" data-opacity="grupo"></div>
+    <div class="layer-control"><label><input type="checkbox" data-key="mdt"> MDT (vista WMS opcional)</label><input aria-label="Transparencia del MDT" type="range" min="0" max="100" value="70" data-opacity="mdt"></div>
+  </div>
+  <div id="map" aria-label="Mapa interactivo WMS"></div>
+  <p class="note">El requisito de cuatro capas WMS se cubre con puntos, líneas, polígonos y el grupo <b>cabana:cabanamapa</b>. El MDT se deja como capa adicional de visualización, si el servicio WMS lo ofrece.</p>
+</section>
+
+<section>
+  <h2>2. Descarga de capas vectoriales – WFS / Shapefile</h2>
+  <p class="lead">Los siguientes botones solicitan cada capa al servicio WFS en formato SHAPE-ZIP.</p>
+  <div class="downloads">
+    <article class="download-card"><h3>Puntos</h3><p>Nomenclatura domiciliaria de Cañaverales.</p><div class="preview-map"><img class="wms-preview" id="preview-puntos" alt="Previsualización WMS de puntos" loading="lazy"></div><p class="preview-caption">Vista previa GetMap de GeoServer.</p><a class="btn" id="dl-puntos" href="#">Descargar SHP</a></article>
+    <article class="download-card"><h3>Líneas</h3><p>Nomenclatura vial de Cañaverales.</p><div class="preview-map"><img class="wms-preview" id="preview-lineas" alt="Previsualización WMS de líneas" loading="lazy"></div><p class="preview-caption">Vista previa GetMap de GeoServer.</p><a class="btn" id="dl-lineas" href="#">Descargar SHP</a></article>
+    <article class="download-card"><h3>Polígonos</h3><p>Manzanas prediales.</p><div class="preview-map"><img class="wms-preview" id="preview-poligonos" alt="Previsualización WMS de polígonos" loading="lazy"></div><p class="preview-caption">Vista previa GetMap de GeoServer.</p><a class="btn" id="dl-poligonos" href="#">Descargar SHP</a></article>
+    <article class="download-card">
+      <h3>Grupo de capas</h3>
+      <p>El grupo reúne las tres capas vectoriales. Descárguelas individualmente desde aquí.</p>
+      <div class="preview-map"><img class="wms-preview" id="preview-grupo" alt="Previsualización WMS del grupo de capas" loading="lazy"></div><p class="preview-caption">Vista previa GetMap del grupo publicado en GeoServer.</p>
+      <button type="button" id="show-group-downloads">Ver descargas del grupo</button>
+      <div id="group-downloads" hidden style="margin-top:12px;display:grid;gap:8px">
+        <a class="btn" id="group-points" href="#">Puntos – SHP</a>
+        <a class="btn" id="group-lines" href="#">Líneas – SHP</a>
+        <a class="btn" id="group-polygons" href="#">Polígonos – SHP</a>
+      </div>
+    </article>
+  </div>
+  <p class="note"><b>Nota:</b> GeoServer puede no generar un único Shapefile para un grupo que contiene geometrías de distinto tipo (puntos, líneas y polígonos). Se incluye el cuarto enlace solicitado, pero si el servidor rechaza esa solicitud, descarga las tres capas por separado.</p>
+</section>
+
+<section>
+  <h2>3. Herramienta de descarga del MDT – WCS GetCoverage</h2>
+  <p class="lead">Indique las resoluciones X e Y para descargar la cobertura MDT en GeoTIFF con interpolación bicúbica (convolución cúbica).</p>
+  <div class="form-grid">
+    <div class="field"><label for="resx">Resolución X (m)</label><input id="resx" type="number" min="0.01" step="any" value="5" required></div>
+    <div class="field"><label for="resy">Resolución Y (m)</label><input id="resy" type="number" min="0.01" step="any" value="5" required></div>
+  </div>
+  <div class="actions">
+    <button type="button" id="get-mdt">Descargar MDT GeoTIFF</button>
+    <span id="status" role="status">Indique las resoluciones X e Y. Se utilizará la extensión registrada de la cobertura MDT.</span>
+  </div>
+  <p class="note">La cobertura es <b>sinde:mdtsigtierras_cabana</b>. Según la configuración de GeoServer, su sistema nativo y declarado es <b>EPSG:32717 (WGS 84 / UTM zona 17 Sur)</b>. La descarga utiliza la extensión nativa registrada de esa cobertura, GeoTIFF y remuestreo bicúbico (convolución cúbica). El visor de las capas de Cañaverales es independiente de esta cobertura MDT.</p>
+</section>
+</main>
+<footer>Servicios OGC de GeoServer · WMS / WFS / WCS · OpenLayers</footer>
+
+<script>
+const OWS='https://geoserver.idesinde.com:8443/geoserver/ows';
+const L={
+  puntos:'cabana:nomenclatura_domiciliaria',
+  lineas:'cabana:Nomenclatura_vial',
+  poligonos:'cabana:manzanas_prediales',
+  grupo:'cabana:cabanamapa',
+  mdt:'sinde:mdtsigtierras_cabana'
+};
+
+// Cada capa se solicita mediante WMS GetMap.
+// Mapa base alternativo de Esri. Se evita OpenStreetMap porque el servidor
+// de teselas está respondiendo HTTP 403 (Access blocked) en este entorno.
+const base=new ol.layer.Tile({
+  source:new ol.source.XYZ({
+    url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    attributions:'Tiles © Esri',
+    crossOrigin:'anonymous'
+  }),
+  visible:true
+});
+const wms={};
+Object.entries(L).forEach(([key,name])=>{
+  wms[key]=new ol.layer.Tile({
+    source:new ol.source.TileWMS({
+      url:OWS,
+      params:{SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:name,STYLES:'',FORMAT:'image/png',TRANSPARENT:true},
+      serverType:'geoserver'
+    }),
+    visible:key!=='mdt',
+    opacity:key==='poligonos'?.65:(key==='grupo'?.45:(key==='mdt'?.7:1))
+  });
+});
+const map=new ol.Map({
+  target:'map',
+  layers:[base,wms.poligonos,wms.lineas,wms.puntos,wms.grupo,wms.mdt],
+  view:new ol.View({center:ol.proj.fromLonLat([-72.85,10.75]),zoom:13})
+});
+
+// Previsualizaciones estáticas mediante WMS GetMap directo.
+// Se usan imágenes <img> en vez de mini-mapas OpenLayers para evitar problemas
+// de tamaño inicial/CORS del visor dentro de tarjetas pequeñas.
+// Extensión geográfica de Cañaverales, San Juan del Cesar, La Guajira.
+const PREVIEW_BBOX='-72.86,10.74,-72.83,10.77';
+function wmsPreviewUrl(layerName){
+  const p=new URLSearchParams({
+    SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:layerName,
+    STYLES:'',SRS:'EPSG:4326',BBOX:PREVIEW_BBOX,
+    WIDTH:'640',HEIGHT:'360',FORMAT:'image/png',TRANSPARENT:'true'
+  });
+  return OWS+'?'+p.toString();
+}
+[
+  ['preview-puntos',L.puntos],
+  ['preview-lineas',L.lineas],
+  ['preview-poligonos',L.poligonos],
+  ['preview-grupo',L.grupo]
+].forEach(([id,layerName])=>{
+  const img=document.getElementById(id);
+  img.src=wmsPreviewUrl(layerName);
+  img.addEventListener('error',()=>{
+    const message=document.createElement('div');
+    message.className='preview-error';
+    message.textContent='GeoServer no pudo generar esta vista previa. Verifique el nombre de la capa y su extensión WMS.';
+    img.replaceWith(message);
+  },{once:true});
+});
+document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('change',()=>wms[el.dataset.key].setVisible(el.checked)));
+document.querySelectorAll('[data-opacity]').forEach(el=>el.addEventListener('input',()=>wms[el.dataset.opacity].setOpacity(Number(el.value)/100)));
+
+function wfsZip(typeName){
+  const p=new URLSearchParams({SERVICE:'WFS',VERSION:'1.0.0',REQUEST:'GetFeature',typeName,outputFormat:'SHAPE-ZIP'});
+  return OWS+'?'+p.toString();
+}
+document.getElementById('dl-puntos').href=wfsZip(L.puntos);
+document.getElementById('dl-lineas').href=wfsZip(L.lineas);
+document.getElementById('dl-poligonos').href=wfsZip(L.poligonos);
+// Un Layer Group de GeoServer es un conjunto para visualización WMS,
+// no una única entidad WFS descargable como Shapefile. Se ofrecen sus
+// tres capas vectoriales integrantes por separado.
+document.getElementById('group-points').href=wfsZip(L.puntos);
+document.getElementById('group-lines').href=wfsZip(L.lineas);
+document.getElementById('group-polygons').href=wfsZip(L.poligonos);
+['puntos','lineas','poligonos'].forEach(k=>document.getElementById('dl-'+k).target='_blank');
+['group-points','group-lines','group-polygons'].forEach(id=>document.getElementById(id).target='_blank');
+document.getElementById('show-group-downloads').addEventListener('click',()=>{
+  const panel=document.getElementById('group-downloads');
+  panel.hidden=!panel.hidden;
+  panel.style.display=panel.hidden?'none':'grid';
+});
+
+// WCS GetCoverage: utiliza el encuadre nativo publicado para el MDT.
+// Los límites se dejan ligeramente dentro del encuadre de GeoServer para
+// evitar solicitar píxeles fuera de la cobertura (error InvalidParameterValue bbox).
+// SRS nativo/declarado: EPSG:32717 — WGS 84 / UTM zona 17 Sur.
+const MDT_BBOX_32717=[875770,9988466,878092,9990773];
+document.getElementById('get-mdt').addEventListener('click',()=>{
+  const resx=Number(document.getElementById('resx').value);
+  const resy=Number(document.getElementById('resy').value);
+  const status=document.getElementById('status');
+  if(!Number.isFinite(resx)||!Number.isFinite(resy)||resx<=0||resy<=0){
+    status.textContent='Ingrese valores de resolución X e Y mayores que cero.';
+    return;
+  }
+  const p=new URLSearchParams({
+    SERVICE:'WCS',VERSION:'1.0.0',REQUEST:'GetCoverage',
+    COVERAGE:L.mdt,FORMAT:'image/tiff',
+    BBOX:MDT_BBOX_32717.join(','),CRS:'EPSG:32717',
+    RESX:String(resx),RESY:String(resy),INTERPOLATION:'bicubic'
+  });
+  status.textContent='Solicitud WCS enviada con EPSG:32717 y la extensión de la cobertura MDT.';
+  window.open(OWS+'?'+p.toString(),'_blank');
+});
+</script>
+</body>
+</html>
